@@ -1,0 +1,41 @@
+[project]
+name = "qa-portfolio-locust"
+version = "1.0.0"
+description = "A Locust load-testing portfolio: smoke, load, stress and spike scenarios against httpbin.org (or a bundled FastAPI app)"
+requires-python = ">=3.11"
+dependencies = [
+    "locust>=2.20",
+    "requests",
+    "python-dotenv",
+    "gevent",
+]
+
+[project.optional-dependencies]
+# Needed only to run the bundled FastAPI dummy target (app/main.py).
+app = [
+    "fastapi",
+    "uvicorn[standard]",
+]
+dev = [
+    "ruff",
+    "pre-commit",
+]
+
+[tool.setuptools]
+packages = ["config", "utils", "locustfiles", "locustfiles.common", "app"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+exclude = ["venv", ".venv", "__pycache__", ".git", "reports"]
+
+[tool.ruff.lint]
+# E = pycodestyle errors, F = pyflakes, W = warnings, I = isort
+select = ["E", "F", "W", "I"]
+ignore = [
+    "E501",  # line too long — handled by the formatter
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

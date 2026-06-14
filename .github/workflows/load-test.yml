@@ -1,0 +1,84 @@
+name: Load Test
+
+# Runs the suite against the bundled FastAPI dummy target so the build is
+# deterministic and offline (no httpbin.org rate limits / network flake).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "Scenario to run on demand"
+        type: choice
+        default: load
+        options: [smoke, load, stress, spike]
+
+jobs:
+  # Fast gate on every push/PR: smoke test must pass.
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -e ".[app]"
+      - name: Start FastAPI dummy target
+        run: |
+          uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/health && break
+            sleep 1
+          done
+      - name: Run smoke test
+        env:
+          ENV: local
+        run: |
+          locust -f locustfiles/smoke_test.py --headless \
+            -u 5 -r 1 --run-time 1m --tags smoke \
+            --html reports/smoke.html --csv reports/smoke
+      - name: Upload smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report
+          path: reports/
+
+  # Heavier load run — gated behind smoke passing.
+  load:
+    needs: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -e ".[app]"
+      - name: Start FastAPI dummy target
+        run: |
+          uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/health && break
+            sleep 1
+          done
+      - name: Run load test
+        env:
+          ENV: local
+          # Local app is fast — tighten the gate vs. the httpbin defaults.
+          MAX_P95_MS: "800"
+          MAX_ERROR_RATE: "0.01"
+        run: |
+          locust -f locustfiles/load_test.py --headless \
+            -u 100 -r 10 --run-time 2m \
+            --html reports/load.html --csv reports/load
+      - name: Upload load report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-report
+          path: reports/

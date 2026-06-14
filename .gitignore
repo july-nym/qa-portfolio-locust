@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.env
+.ruff_cache/
+.pytest_cache/
+
+# Generated reports — keep the folder, ignore its contents
+reports/*
+!reports/.gitkeep
